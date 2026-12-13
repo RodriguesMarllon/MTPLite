@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: macos-15
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.app
+
+      - name: Install libmtp
+        run: brew install libmtp
+
+      - name: Build release binary
+        run: swift build -c release
+
+      - name: Assemble .app bundle
+        run: |
+          cp .build/release/MTPLiteApp MTPLite.app/Contents/MacOS/MTPLiteApp
+          codesign --force --sign - MTPLite.app
+
+      - name: Zip .app
+        run: zip -r MTPLite-${{ github.ref_name }}-macOS.zip MTPLite.app
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          PREV_TAG=$(git tag --sort=-version:refname | sed -n '2p')
+          if [ -z "$PREV_TAG" ]; then
+            LOG=$(git log --pretty=format:"- %s" | head -20)
+          else
+            LOG=$(git log ${PREV_TAG}..HEAD --pretty=format:"- %s")
+          fi
+          echo "log<<EOF" >> $GITHUB_OUTPUT
+          echo "$LOG" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MTP Lite ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          files: MTPLite-${{ github.ref_name }}-macOS.zip
+          body: |
+            ## MTP Lite ${{ github.ref_name }}
+
+            A lean native macOS app to browse and transfer files to/from MTP devices (Nintendo Switch and others).
+
+            ### What's new
+            ${{ steps.changelog.outputs.log }}
+
+            ### Install
+            1. Download `MTPLite-${{ github.ref_name }}-macOS.zip`
+            2. Unzip and drag **MTPLite.app** to `/Applications`
+            3. First launch — macOS will block it because the app is ad-hoc signed (not notarized):
+               - **macOS 14/15:** go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**
+               - **macOS 13:** right-click the app → **Open** → **Open**
+
+            > **Tip:** if you see "MTPLite is damaged", run this in Terminal to clear the quarantine flag:
+            > ```
+            > xattr -cr /Applications/MTPLite.app
+            > ```
+
+            Requires [libmtp](https://libmtp.sourceforge.io/) installed (`brew install libmtp`).
