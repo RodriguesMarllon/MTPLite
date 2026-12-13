@@ -15,6 +15,7 @@ install: build
 	pkill -f "Applications/$(APP_NAME).app" || true
 	sleep 0.5
 	mkdir -p $(INSTALL_DIR)
+	mkdir -p $(BUNDLE_SRC)/Contents/MacOS
 	cp $(BUILD_BIN) $(BUNDLE_SRC)/Contents/MacOS/MTPLiteApp
 	rm -rf $(BUNDLE_DST)
 	cp -R $(BUNDLE_SRC) $(BUNDLE_DST)

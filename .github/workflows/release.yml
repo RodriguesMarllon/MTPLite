@@ -27,6 +27,7 @@ jobs:
 
       - name: Assemble .app bundle
         run: |
+          mkdir -p MTPLite.app/Contents/MacOS
           cp .build/release/MTPLiteApp MTPLite.app/Contents/MacOS/MTPLiteApp
           codesign --force --sign - MTPLite.app
 
